@@ -22,7 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned: Cargo 1.100's build-dir layout breaks ort-sys 2.0.0-rc.12's
+      # `copy-dylibs` build script (it symlinks into a missing `deps/`). Unpin
+      # once `spatialrust-ai` moves to an ort release that supports the new layout.
+      - uses: dtolnay/rust-toolchain@1.97.0
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
