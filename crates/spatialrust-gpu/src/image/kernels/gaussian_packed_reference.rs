@@ -183,8 +183,7 @@ pub(super) fn baseline_gaussian(
     let source_view = source.view();
     let output_view = output.create_view(&Default::default());
     let mut encoder = runtime.device().create_command_encoder(&Default::default());
-    for index in 0..2 {
-        let pipeline = &cache.pipelines[index];
+    for (index, pipeline) in cache.pipelines.iter().enumerate() {
         let stage = if index == 0 { "gaussian_horizontal_gpu" } else { "gaussian_blur_gpu" };
         let image = if index == 0 { &source_view } else { &output_view };
         let group = runtime.device().create_bind_group(&wgpu::BindGroupDescriptor {
