@@ -49,6 +49,11 @@ present the saved outputs; playback speed is independent of processing latency.
 
 <p align="center"><sub>Actual Rust outputs · public PCL scan + real TUM camera recording · playback is not a speed benchmark.<br>TUM RGB-D: Sturm et al., IROS 2012 · CC BY 4.0; reduced and annotated. <a href="docs/README_VISUALS.md">Sources &amp; regeneration</a>.</sub></p>
 
+**[▶ Play with the point-cloud pipeline in your browser →](https://rsasaki0109.github.io/SpatialRust/pointcloud/)**
+Drag sliders to rerun voxel filtering, RANSAC plane segmentation and Euclidean
+clustering as Rust/WASM on a procedural tabletop scene, or drop in your own
+ASCII `.xyz` / `.pcd` / `.ply` file. Nothing leaves your device.
+
 **[Try camera tracking on your phone →](https://rsasaki0109.github.io/SpatialRust/camera/)**
 Choose **人物サンプル** to see local AI person masking on a public photo without
 camera permission, or use procedural playback / opt in to your camera.

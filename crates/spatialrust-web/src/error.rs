@@ -17,4 +17,8 @@ pub enum WebError {
     #[cfg(feature = "webgpu")]
     #[error("WebGPU bridge failed: {0}")]
     WebGpu(String),
+    /// Point-cloud playground input or stage failure.
+    #[cfg(feature = "pointcloud-playground")]
+    #[error("point-cloud playground failed: {0}")]
+    Playground(String),
 }

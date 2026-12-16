@@ -34,10 +34,16 @@ jobs:
       - name: Build the mobile AI camera playground
         shell: bash
         run: |
-          cargo build -p spatialrust-web --release --target wasm32-unknown-unknown --features wasm,camera-tracking --locked
+          cargo build -p spatialrust-web --release --target wasm32-unknown-unknown --features wasm,camera-tracking,pointcloud-playground --locked
           wasm_bindgen_version=$(python scripts/wasm_bindgen_version.py Cargo.lock)
           cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
           python scripts/build_camera_demo.py --output target/doc/camera --wasm target/wasm32-unknown-unknown/release/spatialrust_web.wasm
+      - name: Build the point-cloud playground
+        shell: bash
+        run: |
+          mkdir -p target/doc/pointcloud
+          cp docs/site/pointcloud/index.html docs/site/pointcloud/playground.css docs/site/pointcloud/app.mjs docs/site/pointcloud/parse.mjs target/doc/pointcloud/
+          wasm-bindgen --target web --out-dir target/doc/pointcloud/pkg target/wasm32-unknown-unknown/release/spatialrust_web.wasm
       - name: Add the project guide
         shell: bash
         run: |

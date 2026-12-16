@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive SpatialRust point-cloud playground: voxel downsampling, RANSAC plane segmentation, and Euclidean clustering running as Rust/WASM in your browser.">
+  <title>SpatialRust Point-Cloud Playground</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="playground.css">
+</head>
+<body>
+  <header><nav class="wrap"><a class="brand" href="../index.html">SpatialRust</a><div class="nav-links"><a href="./" aria-current="page">Point-cloud playground</a><a href="../camera/">Camera demo</a><a href="../algorithms.html">Algorithms</a><a href="../spatialrust/index.html">Rust API</a><a href="https://github.com/rsasaki0109/SpatialRust">GitHub</a></div></nav></header>
+  <main class="wrap playground">
+    <section class="intro">
+      <div class="eyebrow">Rust → WebAssembly · runs locally</div>
+      <h1>Point-cloud playground</h1>
+      <p class="lead">Drag the sliders and watch SpatialRust's <strong>voxel filter → RANSAC plane → Euclidean clustering</strong> pipeline rerun in your browser. Nothing is uploaded; every stage is the same Rust code as the native crates, compiled to WASM.</p>
+    </section>
+
+    <section class="stage-layout">
+      <div class="viewport">
+        <div class="stage-tabs" role="tablist" aria-label="Pipeline stage">
+          <button role="tab" data-stage="raw">1 · Raw</button>
+          <button role="tab" data-stage="voxel">2 · Voxel</button>
+          <button role="tab" data-stage="plane">3 · Plane</button>
+          <button role="tab" data-stage="clusters" aria-selected="true">4 · Clusters</button>
+        </div>
+        <canvas id="view" aria-label="3D point cloud view. Drag to orbit, scroll or pinch to zoom."></canvas>
+        <div class="overlay" id="overlay">Loading Rust/WASM…</div>
+        <div class="hint">Drag to orbit · scroll / pinch to zoom · double-click to reset</div>
+        <label class="spin"><input type="checkbox" id="spin" checked> Auto-rotate</label>
+      </div>
+
+      <aside class="controls">
+        <fieldset>
+          <legend>Scene</legend>
+          <label>Objects <output for="objects"></output><input type="range" id="objects" min="0" max="12" step="1" value="6"></label>
+          <label>Sensor noise <output for="noise"></output><input type="range" id="noise" min="0" max="0.02" step="0.001" value="0.003" data-unit="m"></label>
+          <label>Density <output for="density"></output><input type="range" id="density" min="4000" max="60000" step="2000" value="24000" data-unit="/m²"></label>
+          <div class="row">
+            <button id="shuffle" class="button primary">🎲 New scene</button>
+            <label class="button file">📂 Load .xyz / .pcd / .ply<input type="file" id="file" accept=".xyz,.txt,.csv,.pts,.pcd,.ply" hidden></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>2 · Voxel grid</legend>
+          <label>Leaf size <output for="leaf"></output><input type="range" id="leaf" min="0.005" max="0.1" step="0.005" value="0.02" data-unit="m"></label>
+        </fieldset>
+        <fieldset>
+          <legend>3 · RANSAC plane</legend>
+          <label>Distance threshold <output for="threshold"></output><input type="range" id="threshold" min="0.002" max="0.05" step="0.001" value="0.01" data-unit="m"></label>
+          <label>Iterations <output for="iterations"></output><input type="range" id="iterations" min="10" max="2000" step="10" value="500"></label>
+        </fieldset>
+        <fieldset>
+          <legend>4 · Euclidean clusters</legend>
+          <label>Tolerance <output for="tolerance"></output><input type="range" id="tolerance" min="0.01" max="0.15" step="0.005" value="0.04" data-unit="m"></label>
+          <label>Min cluster size <output for="minsize"></output><input type="range" id="minsize" min="1" max="200" step="1" value="15"></label>
+        </fieldset>
+        <dl class="stats" id="stats"></dl>
+        <ol class="legend" id="legend"></ol>
+      </aside>
+    </section>
+
+    <section class="explain grid">
+      <article class="card"><h3>VoxelGridDownsample</h3><p>Averages every point inside a cubic cell into one centroid. Bigger leaves → fewer points, faster later stages.</p></article>
+      <article class="card"><h3>RansacPlaneSegmenter</h3><p>Samples point triples, keeps the plane with the most inliers within the threshold, then refines it. Here it finds the table.</p></article>
+      <article class="card"><h3>EuclideanClusterExtractor</h3><p>Grows k-d-tree neighborhoods over the remaining points. Clusters smaller than the minimum size become noise.</p></article>
+    </section>
+    <p class="notice">Timings are single-threaded WASM on your device and include no GPU work. Uploaded files are parsed locally (ASCII XYZ, ASCII PCD, ASCII PLY; up to 400k points, units treated as meters). Code: <a href="https://github.com/rsasaki0109/SpatialRust/blob/main/crates/spatialrust-web/src/pointcloud_playground.rs">pointcloud_playground.rs</a>.</p>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

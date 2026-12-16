@@ -13,6 +13,11 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = []
+pointcloud-playground = [
+    "dep:spatialrust-core",
+    "dep:spatialrust-filtering",
+    "dep:spatialrust-segmentation",
+]
 camera-tracking = ["dep:spatialrust-image", "dep:spatialrust-vision"]
 webgpu = [
     "dep:spatialrust-gpu",
@@ -31,11 +36,14 @@ wasm = [
 js-sys = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
+spatialrust-core = { workspace = true, optional = true }
+spatialrust-filtering = { workspace = true, optional = true }
 spatialrust-gpu = { workspace = true, optional = true }
 spatialrust-math = { workspace = true, features = ["serde"] }
 spatialrust-image = { workspace = true, optional = true }
 spatialrust-vision = { workspace = true, optional = true, features = ["odometry"] }
 spatialrust-render-wgpu = { workspace = true, optional = true }
+spatialrust-segmentation = { workspace = true, optional = true }
 spatialrust-viewer = { workspace = true, features = ["serde"] }
 spatialrust-viz = { workspace = true, features = ["serde"] }
 thiserror.workspace = true

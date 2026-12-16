@@ -19,6 +19,13 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Add an interactive point-cloud playground to the GitHub Pages site
+  (`/pointcloud/`): voxel centroids → RANSAC plane → Euclidean clusters run as
+  Rust/WASM on a deterministic procedural tabletop scene or a local ASCII
+  XYZ/PCD/PLY file. `spatialrust-web` gains the opt-in `pointcloud-playground`
+  feature (`PointCloudPlayground`, `BrowserPointCloudPlayground`) with staged,
+  explicitly copied CPU buffers.
+
 - Replace synthetic opening image GIFs with actual Rust ORB detections and dense
   block flow on a pinned real TUM camera recording. Replace the illustrative
   depth sweep with actual RANSAC plane removal; record frame-level input/output
