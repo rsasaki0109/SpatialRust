@@ -55,6 +55,110 @@ impl BrowserCameraTracker {
     }
 }
 
+/// Staged point-cloud pipeline for the browser playground.
+///
+/// Every method copies explicitly between JS typed arrays and Rust-owned CPU
+/// buffers; there is no shared or device memory.
+#[cfg(feature = "pointcloud-playground")]
+#[wasm_bindgen]
+pub struct BrowserPointCloudPlayground {
+    playground: crate::PointCloudPlayground,
+}
+
+#[cfg(feature = "pointcloud-playground")]
+impl Default for BrowserPointCloudPlayground {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(feature = "pointcloud-playground")]
+#[wasm_bindgen]
+impl BrowserPointCloudPlayground {
+    /// Creates an empty playground.
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> BrowserPointCloudPlayground {
+        Self { playground: crate::PointCloudPlayground::new() }
+    }
+
+    /// Loads the deterministic tabletop scene and returns its point count.
+    pub fn load_tabletop(
+        &mut self,
+        seed: u32,
+        objects: u32,
+        noise: f32,
+        density: f32,
+    ) -> Result<usize, JsValue> {
+        let scene = crate::generate_tabletop_scene(crate::PlaygroundSceneConfig {
+            seed,
+            objects,
+            noise,
+            density,
+        })
+        .map_err(js_error)?;
+        self.playground.set_input(&scene).map_err(js_error)
+    }
+
+    /// Copies interleaved XYZ positions from JS and returns the point count.
+    pub fn load_xyz_copy(&mut self, positions: &[f32]) -> Result<usize, JsValue> {
+        self.playground.set_input(positions).map_err(js_error)
+    }
+
+    /// Copy of the input positions.
+    pub fn input_positions(&self) -> Result<Vec<f32>, JsValue> {
+        self.playground.input_positions().map_err(js_error)
+    }
+
+    /// Runs voxel-centroid downsampling and returns the output point count.
+    pub fn run_voxel(&mut self, leaf_size: f32) -> Result<usize, JsValue> {
+        self.playground.run_voxel(leaf_size).map_err(js_error)
+    }
+
+    /// Copy of the voxel centroid positions.
+    pub fn voxel_positions(&self) -> Result<Vec<f32>, JsValue> {
+        self.playground.voxel_positions().map_err(js_error)
+    }
+
+    /// Runs RANSAC plane segmentation; returns `[nx, ny, nz, d, inliers]`.
+    pub fn run_plane(
+        &mut self,
+        distance_threshold: f32,
+        max_iterations: usize,
+        seed: u32,
+    ) -> Result<Vec<f32>, JsValue> {
+        let plane = self
+            .playground
+            .run_plane(distance_threshold, max_iterations, u64::from(seed))
+            .map_err(js_error)?;
+        let [nx, ny, nz, d] = plane.coefficients;
+        Ok(vec![nx, ny, nz, d, plane.inliers as f32])
+    }
+
+    /// Clusters plane outliers and returns the number of accepted clusters.
+    pub fn run_clusters(
+        &mut self,
+        tolerance: f32,
+        min_cluster_size: usize,
+    ) -> Result<usize, JsValue> {
+        self.playground.run_clusters(tolerance, min_cluster_size).map_err(js_error)
+    }
+
+    /// Copy of positions matching `labels()`: plane inliers then outliers.
+    pub fn labeled_positions(&self) -> Vec<f32> {
+        self.playground.labeled_positions().to_vec()
+    }
+
+    /// Copy of labels: -2 plane, -1 noise, otherwise cluster id.
+    pub fn labels(&self) -> Vec<i32> {
+        self.playground.labels().to_vec()
+    }
+
+    /// Copy of accepted cluster sizes in label order.
+    pub fn cluster_sizes(&self) -> Vec<u32> {
+        self.playground.cluster_sizes().iter().map(|&size| size as u32).collect()
+    }
+}
+
 /// Browser-visible cooperative cancellation backed by `AbortController`.
 #[wasm_bindgen]
 pub struct BrowserRangeAbort {

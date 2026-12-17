@@ -473,8 +473,8 @@ fn determinant(matrix: Mat3<f64>) -> f64 {
 }
 
 fn negate_column(matrix: &mut Mat3<f64>, column: usize) {
-    for row in 0..3 {
-        matrix.m[row][column] = -matrix.m[row][column];
+    for row in &mut matrix.m {
+        row[column] = -row[column];
     }
 }
 

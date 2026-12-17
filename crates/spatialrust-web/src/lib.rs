@@ -8,6 +8,8 @@ mod camera_tracking;
 mod error;
 #[cfg(feature = "webgpu")]
 mod gpu;
+#[cfg(feature = "pointcloud-playground")]
+mod pointcloud_playground;
 mod range;
 mod state;
 #[cfg(feature = "wasm")]
@@ -18,11 +20,18 @@ pub use camera_tracking::{CameraTrack, CameraTrackReport, CameraTracker, CameraT
 pub use error::{WebError, WebResult};
 #[cfg(feature = "webgpu")]
 pub use gpu::{WebGpuFrame, WebGpuViewer};
+#[cfg(feature = "pointcloud-playground")]
+pub use pointcloud_playground::{
+    generate_tabletop_scene, PlaygroundPlane, PlaygroundSceneConfig, PointCloudPlayground,
+    PLAYGROUND_MAX_POINTS, PLAYGROUND_NOISE_LABEL, PLAYGROUND_PLANE_LABEL,
+};
 pub use range::{
     ByteRange, RangeAdmissionReceipt, RangeBudget, RangeCache, RangePlan, RangePlanner,
 };
 pub use state::{BrowserInput, WebViewerState, WEB_VIEWER_STATE_VERSION};
 #[cfg(all(feature = "wasm", feature = "camera-tracking"))]
 pub use wasm::BrowserCameraTracker;
+#[cfg(all(feature = "wasm", feature = "pointcloud-playground"))]
+pub use wasm::BrowserPointCloudPlayground;
 #[cfg(feature = "wasm")]
 pub use wasm::{bounded_fetch_range, BrowserRangeAbort, BrowserViewer};

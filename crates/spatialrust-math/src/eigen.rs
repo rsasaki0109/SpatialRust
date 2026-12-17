@@ -61,11 +61,11 @@ pub fn symmetric_eigen3(matrix: Mat3<f64>) -> SymmetricEigen3 {
             }
         }
 
-        for r in 0..3 {
-            let vr_p = v.m[r][p];
-            let vr_q = v.m[r][q];
-            v.m[r][p] = c * vr_p - s * vr_q;
-            v.m[r][q] = s * vr_p + c * vr_q;
+        for row in &mut v.m {
+            let vr_p = row[p];
+            let vr_q = row[q];
+            row[p] = c * vr_p - s * vr_q;
+            row[q] = s * vr_p + c * vr_q;
         }
     }
 
