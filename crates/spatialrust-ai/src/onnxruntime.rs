@@ -131,6 +131,10 @@ impl ModelSession for OnnxRuntimeSession {
                 OutputBinding::PreallocatedCpu(output) => output.name().to_owned(),
             })
             .collect::<Vec<_>>();
+        // Caller-preallocated outputs stay owned here for the lifetime of the
+        // results: the values ONNX Runtime returns from a binding only borrow the
+        // bound allocation, which is released together with `ort_binding`.
+        let mut preallocated = Vec::new();
         for output in binding.outputs_mut() {
             match output {
                 OutputBinding::Allocate { name, device } => {
@@ -160,14 +164,15 @@ impl ModelSession for OnnxRuntimeSession {
                         });
                     }
                     let name = output.name().to_owned();
-                    let shape = output.descriptor().shape().to_vec();
-                    bind_preallocated_output(
+                    let descriptor = output.descriptor().clone();
+                    let storage = bind_preallocated_output(
                         &mut ort_binding,
                         &name,
-                        shape,
+                        descriptor.shape().to_vec(),
                         output.take_storage()?,
                         spec.dtype,
                     )?;
+                    preallocated.push((name, descriptor, storage));
                 }
             }
         }
@@ -180,7 +185,17 @@ impl ModelSession for OnnxRuntimeSession {
                 backend: BACKEND_NAME.into(),
                 message: format!("runtime omitted bound output `{name}`"),
             })?;
-            results.insert(name, retain_ort_output(spec, value)?)?;
+            if let Some(index) = preallocated.iter().position(|(bound, ..)| *bound == name) {
+                // The returned value aliases the retained allocation; keep the owner.
+                drop(value);
+                let (_, descriptor, storage) = preallocated.swap_remove(index);
+                let storage: Arc<dyn HostTensorStorage> = Arc::new(storage);
+                let tensor =
+                    TensorBuffer::try_from_host_storage(storage, descriptor).map_err(ort_error)?;
+                results.insert(name, tensor)?;
+            } else {
+                results.insert(name, retain_ort_output(spec, value)?)?;
+            }
         }
         drop(outputs);
         binding.set_results(results);
@@ -248,23 +263,32 @@ fn bind_zero_copy_input(
     }
 }
 
+/// Binds a caller allocation as an output and returns its owning tensor.
+///
+/// ONNX Runtime receives a second handle to the same allocation, so the data is
+/// written in place and stays valid for as long as the returned owner lives.
 fn bind_preallocated_output(
     binding: &mut ort::session::IoBinding,
     name: &str,
     shape: Vec<usize>,
     storage: PreallocatedStorage,
     dtype: DataType,
-) -> AiResult<()> {
+) -> AiResult<OrtHostStorage> {
+    macro_rules! bind {
+        ($type:ty, $variant:ident, $values:expr) => {{
+            let owner = Tensor::<$type>::from_array((shape, $values)).map_err(ort_error)?;
+            let shared = owner.view().try_upgrade().map_err(|_| AiError::Backend {
+                backend: BACKEND_NAME.into(),
+                message: format!("preallocated output `{name}` cannot be shared with the binding"),
+            })?;
+            binding.bind_output(name, shared).map_err(ort_error)?;
+            Ok(OrtHostStorage::$variant(owner))
+        }};
+    }
     match (storage, dtype) {
-        (PreallocatedStorage::Bytes(values), DataType::U8) => binding
-            .bind_output(name, Tensor::<u8>::from_array((shape, values)).map_err(ort_error)?)
-            .map_err(ort_error),
-        (PreallocatedStorage::U16(values), DataType::U16) => binding
-            .bind_output(name, Tensor::<u16>::from_array((shape, values)).map_err(ort_error)?)
-            .map_err(ort_error),
-        (PreallocatedStorage::F32(values), DataType::F32) => binding
-            .bind_output(name, Tensor::<f32>::from_array((shape, values)).map_err(ort_error)?)
-            .map_err(ort_error),
+        (PreallocatedStorage::Bytes(values), DataType::U8) => bind!(u8, U8, values),
+        (PreallocatedStorage::U16(values), DataType::U16) => bind!(u16, U16, values),
+        (PreallocatedStorage::F32(values), DataType::F32) => bind!(f32, F32, values),
         _ => Err(AiError::CopyRequired { direction: "output alignment", name: name.to_owned() }),
     }
 }
