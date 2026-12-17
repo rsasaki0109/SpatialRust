@@ -134,6 +134,9 @@ jobs:
       # GPU-less hosted runner.
       - run: cargo clippy --workspace --all-features --lib -- -D warnings
       - run: cargo test --workspace --all-features --no-run
+      # ONNX Runtime CPU tests need no GPU, so execute them: they cover the
+      # IoBinding zero-copy and preallocated-output paths end to end.
+      - run: cargo test -p spatialrust-ai --features onnxruntime
 
   test:
     name: Test (${{ matrix.name }})

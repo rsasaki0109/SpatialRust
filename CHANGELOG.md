@@ -19,6 +19,11 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Fix ONNX Runtime IoBinding outputs written into caller-preallocated storage:
+  the allocation was released with the per-run binding, so results read freed
+  memory. The backend now retains the owning tensor with the results (still
+  zero-copy). CI executes the `spatialrust-ai` ONNX Runtime CPU tests.
+
 - Add an interactive point-cloud playground to the GitHub Pages site
   (`/pointcloud/`): voxel centroids → RANSAC plane → Euclidean clusters run as
   Rust/WASM on a deterministic procedural tabletop scene or a local ASCII
