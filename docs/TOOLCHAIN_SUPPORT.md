@@ -53,7 +53,9 @@ At 2026-10-09 22:48 UTC, GitHub API job metadata for main `def46e3` shows all
 seven Python-wheel jobs and the first 30 returned CI jobs queued without an
 assigned runner. The CI request used the API default page size; it did not
 establish the status of the remaining jobs.
-The configured labels include `ubuntu-latest`, `windows-latest` and `macos-14`;
+The configured labels include `ubuntu-latest`, `windows-latest` and
+`macos-latest` (the wheel job moved off the retired `macos-14` image, which
+hosted runners now reject as unsupported);
 the workflows do not require self-hosted runners. No execution failure is
 available to diagnose, and queue metadata alone does not establish an account,
 billing or GitHub-service cause. Successful local checks cannot substitute for
