@@ -1,4 +1,6 @@
 .image-playground { padding: 1.2rem 0 3rem; }
+/* `.button` sets display, which would otherwise override the hidden attribute. */
+.image-playground [hidden] { display: none !important; }
 .intro h1 { font-size: clamp(1.7rem, 6vw, 3rem); margin: .3rem 0 .5rem; letter-spacing: -.03em; }
 .intro .lead { font-size: clamp(.95rem, 3.6vw, 1.15rem); margin: 0 0 1rem; }
 
@@ -40,4 +42,12 @@
   .intro, .source-row, .notice { grid-column: 1 / -1; }
   .viewer, .hint { grid-column: 1; }
   .ops { grid-column: 2; grid-row: 3 / span 2; }
+}
+
+/* Keep the site nav on one line on phones: the links scroll sideways. */
+@media (max-width: 600px) {
+  header nav { align-items: center; padding: 0; min-height: 3.2rem; }
+  header .nav-links { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: .9rem; font-size: .9rem; scrollbar-width: none; }
+  header .nav-links::-webkit-scrollbar { display: none; }
+  header .nav-links a { white-space: nowrap; }
 }
