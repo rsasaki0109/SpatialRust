@@ -18,6 +18,15 @@ pointcloud-playground = [
     "dep:spatialrust-filtering",
     "dep:spatialrust-segmentation",
 ]
+image-playground = [
+    "dep:spatialrust-image",
+    "dep:spatialrust-vision",
+    "spatialrust-vision/imgproc-filter",
+    "spatialrust-vision/imgproc-morphology",
+    "spatialrust-vision/imgproc-analysis",
+    "spatialrust-vision/imgproc-canny",
+    "spatialrust-vision/feature2d",
+]
 camera-tracking = ["dep:spatialrust-image", "dep:spatialrust-vision"]
 webgpu = [
     "dep:spatialrust-gpu",

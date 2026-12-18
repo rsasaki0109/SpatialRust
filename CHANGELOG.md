@@ -19,6 +19,15 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Add a mobile-first image playground to the GitHub Pages site (`/image/`):
+  take or pick a photo and run grayscale, Gaussian/bilateral/median blur,
+  histogram equalization, CLAHE, Canny, Sobel, Laplacian, Otsu and adaptive
+  thresholds, morphology, and ORB/FAST keypoints as Rust/WASM in a Web Worker,
+  with a before/after slider and save/share. Photos stay on the device.
+  `spatialrust-web` gains the opt-in `image-playground` feature
+  (`process_rgba`, `ImageOperation`, `BrowserImagePlayground`); the page ships
+  its own wasm build so the other pages stay small.
+
 - Fix ONNX Runtime IoBinding outputs written into caller-preallocated storage:
   the allocation was released with the per-run binding, so results read freed
   memory. The backend now retains the owning tensor with the results (still

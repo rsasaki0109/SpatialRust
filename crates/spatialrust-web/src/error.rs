@@ -21,4 +21,8 @@ pub enum WebError {
     #[cfg(feature = "pointcloud-playground")]
     #[error("point-cloud playground failed: {0}")]
     Playground(String),
+    /// Image playground input or operation failure.
+    #[cfg(feature = "image-playground")]
+    #[error("image playground failed: {0}")]
+    ImagePlayground(String),
 }

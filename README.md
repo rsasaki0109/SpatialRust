@@ -49,6 +49,10 @@ present the saved outputs; playback speed is independent of processing latency.
 
 <p align="center"><sub>Actual Rust outputs · public PCL scan + real TUM camera recording · playback is not a speed benchmark.<br>TUM RGB-D: Sturm et al., IROS 2012 · CC BY 4.0; reduced and annotated. <a href="docs/README_VISUALS.md">Sources &amp; regeneration</a>.</sub></p>
 
+**[📷 Try image processing on your phone →](https://rsasaki0109.github.io/SpatialRust/image/)**
+Take or pick a photo and run blur, CLAHE, Canny, thresholds, morphology and
+ORB/FAST features as Rust/WASM in the browser; the photo never leaves the device.
+
 **[▶ Play with the point-cloud pipeline in your browser →](https://rsasaki0109.github.io/SpatialRust/pointcloud/)**
 Drag sliders to rerun voxel filtering, RANSAC plane segmentation and Euclidean
 clustering as Rust/WASM on a procedural tabletop scene, or drop in your own
