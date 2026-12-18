@@ -19,6 +19,11 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Add a real-time camera mode to the image playground: the phone camera feed
+  (`getUserMedia`, rear camera by default with a front/back toggle) is
+  processed frame by frame in the Web Worker at 320–480 px, with a live FPS
+  readout; stopping keeps the last frame for tuning and saving.
+
 - Add a mobile-first image playground to the GitHub Pages site (`/image/`):
   take or pick a photo and run grayscale, Gaussian/bilateral/median blur,
   histogram equalization, CLAHE, Canny, Sobel, Laplacian, Otsu and adaptive
