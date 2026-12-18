@@ -5,7 +5,7 @@
 .intro .lead { font-size: clamp(.95rem, 3.6vw, 1.15rem); margin: 0 0 1rem; }
 
 .source-row, .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.source-row { margin-bottom: .8rem; }
+.source-row { margin-bottom: .8rem; scroll-margin-top: 4.2rem; }
 .image-playground .button { font: inherit; font-size: .95rem; cursor: pointer; color: var(--text); background: rgba(16, 29, 48, .85); padding: .6rem .9rem; min-height: 2.75rem; }
 .image-playground .button.primary { color: #062117; background: var(--accent); }
 
@@ -20,7 +20,7 @@
 .hint { color: var(--muted); font-size: .8rem; margin: .4rem 0 .8rem; }
 
 .ops { background: linear-gradient(145deg, rgba(23, 40, 66, .9), rgba(16, 29, 48, .9)); border: 1px solid var(--line); border-radius: .85rem; padding: .8rem; }
-.chips { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .4rem; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.chips { position: relative; display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .4rem; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
 .chips button { flex: 0 0 auto; font: inherit; font-size: .9rem; font-weight: 700; color: var(--muted); background: rgba(8, 17, 31, .6); border: 1px solid var(--line); border-radius: 999px; padding: .45rem .85rem; cursor: pointer; min-height: 2.5rem; }
 .chips button[aria-selected="true"] { color: #062117; background: var(--accent); border-color: var(--accent); }
 .chips .group { flex: 0 0 auto; align-self: center; color: var(--accent); font-size: .7rem; font-weight: 750; letter-spacing: .08em; padding-left: .3rem; }

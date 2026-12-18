@@ -24,7 +24,8 @@ pub use error::{WebError, WebResult};
 pub use gpu::{WebGpuFrame, WebGpuViewer};
 #[cfg(feature = "image-playground")]
 pub use image_playground::{
-    process_rgba, ImageOperation, ImagePlaygroundOutput, MorphologyKind, IMAGE_PLAYGROUND_MAX_SIDE,
+    process_rgba, ImageOperation, ImagePlayground, ImagePlaygroundOutput, MorphologyKind,
+    IMAGE_PLAYGROUND_MAX_SIDE,
 };
 #[cfg(feature = "pointcloud-playground")]
 pub use pointcloud_playground::{
