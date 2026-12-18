@@ -70,7 +70,11 @@ const state = {
   pending: false,
   queued: false,
   requestId: 0,
+  live: null, // { stream, facing, last, fps }
 };
+const video = $("video");
+const liveButton = $("live");
+const flipButton = $("flip");
 
 const worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
 worker.onerror = (event) => showError(`Worker を起動できませんでした: ${event.message ?? "unknown error"}`);
@@ -148,6 +152,7 @@ function maxSide() {
 }
 
 function prepareInput() {
+  if (state.live) return; // the next live frame picks up the new size
   if (!state.source) return;
   const src = state.source.canvas;
   const scale = Math.min(1, maxSide() / Math.max(src.width, src.height));
@@ -169,7 +174,8 @@ function prepareInput() {
 }
 
 function schedule() {
-  if (!state.input) return;
+  if (!state.input || state.live) return; // live mode re-runs on every frame
+
   if (state.pending) {
     state.queued = true;
     return;
@@ -185,16 +191,18 @@ function run() {
   const copy = rgba.slice().buffer;
   state.pending = true;
   state.queued = false;
-  busy.hidden = false;
+  busy.hidden = Boolean(state.live);
   const id = ++state.requestId;
   worker.postMessage({ id, rgba: copy, width, height, operation: op.id, params }, [copy]);
 }
 
 worker.onmessage = ({ data }) => {
+  // A newer request (camera switch, new photo) supersedes this result.
+  if (data.id !== state.requestId) return;
   state.pending = false;
   busy.hidden = true;
-  if (data.ok && data.id === state.requestId && state.input) {
-    const { width, height } = state.input;
+  const { width, height } = state.input ?? {};
+  if (data.ok && state.input && data.rgba.byteLength === width * height * 4) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -207,11 +215,94 @@ worker.onmessage = ({ data }) => {
   } else if (!data.ok) {
     showError(data.error.replace(/^Error:\s*/, ""));
   }
-  if (state.queued) run();
+  if (state.live) {
+    const now = performance.now();
+    const dt = now - state.live.last;
+    state.live.last = now;
+    if (dt > 0) state.live.fps = state.live.fps ? state.live.fps * 0.8 + (1000 / dt) * 0.2 : 1000 / dt;
+    requestAnimationFrame(captureLiveFrame);
+  } else if (state.queued) run();
 };
+
+// ---- Real-time camera mode -------------------------------------------------
+
+const liveCanvas = document.createElement("canvas");
+const liveContext = liveCanvas.getContext("2d", { willReadFrequently: true });
+
+async function startLive(facing = "environment") {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showError("このブラウザではカメラ映像を取得できません（HTTPS が必要です）。");
+    return;
+  }
+  stopLive({ keepFrame: false });
+  showError("");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+    video.srcObject = stream;
+    await video.play();
+    state.live = { stream, facing, last: performance.now(), fps: 0 };
+    if (maxSide() > 640) $("size").value = "480";
+    liveButton.textContent = "⏹ 停止";
+    flipButton.hidden = false;
+    state.pending = false;
+    captureLiveFrame();
+  } catch (error) {
+    showError(`カメラを起動できませんでした（${error.name === "NotAllowedError" ? "カメラの使用が許可されていません" : error.message ?? error}）。`);
+  }
+}
+
+function stopLive({ keepFrame = true } = {}) {
+  if (!state.live) return;
+  for (const track of state.live.stream.getTracks()) track.stop();
+  video.srcObject = null;
+  state.live = null;
+  liveButton.textContent = "🎥 リアルタイム";
+  flipButton.hidden = true;
+  if (keepFrame && state.input) {
+    // Keep the last frame so sliders and save still work on a still image.
+    const canvas = document.createElement("canvas");
+    canvas.width = state.input.width;
+    canvas.height = state.input.height;
+    canvas.getContext("2d").drawImage(state.input.canvas, 0, 0);
+    state.source = { canvas, name: "camera" };
+    state.input = { ...state.input, canvas };
+  }
+}
+
+function captureLiveFrame() {
+  if (!state.live || state.pending || !video.videoWidth) {
+    if (state.live && !video.videoWidth) requestAnimationFrame(captureLiveFrame);
+    return;
+  }
+  const scale = Math.min(1, maxSide() / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.max(1, Math.round(video.videoWidth * scale));
+  const height = Math.max(1, Math.round(video.videoHeight * scale));
+  if (liveCanvas.width !== width || liveCanvas.height !== height) {
+    liveCanvas.width = width;
+    liveCanvas.height = height;
+  }
+  if (view.width !== width || view.height !== height) {
+    view.width = width;
+    view.height = height;
+    state.output = null;
+  }
+  liveContext.drawImage(video, 0, 0, width, height);
+  state.input = { rgba: liveContext.getImageData(0, 0, width, height).data, width, height, canvas: liveCanvas };
+  run();
+}
+
+liveButton.addEventListener("click", () => (state.live ? stopLive() : startLive()));
+flipButton.addEventListener("click", () => startLive(state.live?.facing === "user" ? "environment" : "user"));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopLive();
+});
 
 function renderStats(data) {
   const rows = [
+    ...(state.live ? [["フレームレート", `${state.live.fps.toFixed(1)} fps`]] : []),
     ["処理時間", `${data.ms.toFixed(1)} ms`],
     ["サイズ", `${state.input.width} × ${state.input.height}`],
   ];
@@ -297,6 +388,7 @@ view.addEventListener("pointermove", (event) => {
 
 async function loadFile(file) {
   if (!file) return;
+  stopLive({ keepFrame: false });
   showError("");
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -315,6 +407,7 @@ async function loadFile(file) {
 }
 
 function sampleImage() {
+  stopLive({ keepFrame: false });
   // Procedural scene with edges, gradients, texture, and a little noise.
   const width = 960;
   const height = 720;

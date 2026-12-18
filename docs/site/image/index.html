@@ -15,11 +15,13 @@
     <section class="intro">
       <div class="eyebrow">Rust → WebAssembly · 端末内で処理</div>
       <h1>画像処理プレイグラウンド</h1>
-      <p class="lead">スマホで撮った写真に SpatialRust の画像処理をかけてみましょう。写真はアップロードされず、すべてブラウザ内の Rust/WASM で処理されます。</p>
+      <p class="lead">スマホのカメラ映像や写真に SpatialRust の画像処理をリアルタイムでかけてみましょう。映像や写真はアップロードされず、すべてブラウザ内の Rust/WASM で処理されます。</p>
     </section>
 
     <section class="source-row" aria-label="画像の入力">
-      <label class="button primary">📷 撮影<input type="file" id="camera" accept="image/*" capture="environment" hidden></label>
+      <button class="button primary" id="live" type="button">🎥 リアルタイム</button>
+      <button class="button" id="flip" type="button" hidden>🔄 カメラ切替</button>
+      <label class="button">📷 撮影<input type="file" id="camera" accept="image/*" capture="environment" hidden></label>
       <label class="button">🖼 写真を選ぶ<input type="file" id="photo" accept="image/*" hidden></label>
       <button class="button" id="sample" type="button">✨ サンプル</button>
     </section>
@@ -30,6 +32,7 @@
       <div class="badge right" id="result-badge">処理後</div>
       <div class="busy" id="busy" hidden>処理中…</div>
       <div class="error" id="error" hidden></div>
+      <video id="video" playsinline muted hidden></video>
     </section>
     <p class="hint">画像を左右にドラッグすると処理前／処理後を見比べられます。</p>
 
@@ -40,6 +43,8 @@
       <div class="row">
         <label class="size">解像度
           <select id="size">
+            <option value="320">320 px</option>
+            <option value="480">480 px</option>
             <option value="512">512 px</option>
             <option value="768">768 px</option>
             <option value="1024" selected>1024 px</option>
@@ -50,7 +55,7 @@
       </div>
     </section>
 
-    <p class="notice">処理はシングルスレッドの WASM（CPU）です。大きな写真は長辺を選んだ解像度に縮小してから処理します。ぼかし系は解像度が高いと数秒かかることがあります。実装: <a href="https://github.com/rsasaki0109/SpatialRust/blob/main/crates/spatialrust-web/src/image_playground.rs">image_playground.rs</a> / <a href="https://github.com/rsasaki0109/SpatialRust/tree/main/crates/spatialrust-vision">spatialrust-vision</a></p>
+    <p class="notice">処理はシングルスレッドの WASM（CPU）です。カメラ映像や大きな写真は長辺を選んだ解像度に縮小してから処理します。リアルタイムでは 320〜480 px が快適です。バイラテラルや ORB など重い処理はフレームレートが下がります。実装: <a href="https://github.com/rsasaki0109/SpatialRust/blob/main/crates/spatialrust-web/src/image_playground.rs">image_playground.rs</a> / <a href="https://github.com/rsasaki0109/SpatialRust/tree/main/crates/spatialrust-vision">spatialrust-vision</a></p>
   </main>
   <script type="module" src="app.mjs"></script>
 </body>
