@@ -1,4 +1,4 @@
-// Mobile-first SpatialRust image playground: photos stay on the device and are
+// EasyImageProcessing (SpatialRust): mobile-first image processing; camera frames and photos stay on the device and are
 // processed by the Rust/WASM build of spatialrust-vision inside a Web Worker.
 
 const OPS = [
