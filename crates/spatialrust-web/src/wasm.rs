@@ -168,6 +168,7 @@ impl BrowserPointCloudPlayground {
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct BrowserImagePlayground {
+    processor: crate::ImagePlayground,
     keypoints: Vec<f32>,
     scalar: f64,
 }
@@ -178,7 +179,7 @@ impl BrowserImagePlayground {
     /// Creates an empty playground.
     #[wasm_bindgen(constructor)]
     pub fn new() -> BrowserImagePlayground {
-        Self { keypoints: Vec::new(), scalar: f64::NAN }
+        Self { processor: crate::ImagePlayground::new(), keypoints: Vec::new(), scalar: f64::NAN }
     }
 
     /// Runs `operation` with up to three numeric parameters; returns RGBA8 pixels.
@@ -194,10 +195,15 @@ impl BrowserImagePlayground {
         p2: f64,
     ) -> Result<Vec<u8>, JsValue> {
         let operation = crate::ImageOperation::parse(operation, [p0, p1, p2]).map_err(js_error)?;
-        let output = crate::process_rgba(rgba, width, height, operation).map_err(js_error)?;
+        let output = self.processor.process(rgba, width, height, operation).map_err(js_error)?;
         self.keypoints = output.keypoints.iter().flatten().copied().collect();
         self.scalar = output.scalar;
         Ok(output.rgba)
+    }
+
+    /// Forgets the previous frame used by motion detection and optical flow.
+    pub fn reset(&mut self) {
+        self.processor.reset();
     }
 
     /// Keypoints of the last call as `x, y, size, angle_degrees` quadruples.

@@ -7,6 +7,11 @@ const ready = init().then(() => {
 });
 
 self.onmessage = async ({ data }) => {
+  if (data.reset) {
+    await ready;
+    playground.reset();
+    return;
+  }
   const { id, rgba, width, height, operation, params } = data;
   try {
     await ready;

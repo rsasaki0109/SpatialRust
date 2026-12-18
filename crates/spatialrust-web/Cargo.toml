@@ -26,6 +26,9 @@ image-playground = [
     "spatialrust-vision/imgproc-analysis",
     "spatialrust-vision/imgproc-canny",
     "spatialrust-vision/feature2d",
+    "spatialrust-vision/video",
+    "spatialrust-vision/preprocess",
+    "spatialrust-vision/photography",
 ]
 camera-tracking = ["dep:spatialrust-image", "dep:spatialrust-vision"]
 webgpu = [

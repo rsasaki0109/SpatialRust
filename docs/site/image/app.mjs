@@ -2,16 +2,22 @@
 // processed by the Rust/WASM build of spatialrust-vision inside a Web Worker.
 
 const OPS = [
-  { group: "基本" },
+  { group: "基本・色" },
   { id: "grayscale", label: "グレースケール", desc: "BT.601 輝度に変換します。", params: [] },
+  { id: "invert", label: "色反転", desc: "ネガフィルムのように色を反転します。", params: [] },
+  { id: "hue", label: "色相マップ", desc: "各画素の色相を鮮やかに表示します。色の少ない所は灰色のままです。", params: [] },
+  { id: "whitebalance", label: "ホワイトバランス", desc: "グレーワールド仮定で色かぶりを補正します。", params: [] },
   { id: "equalize", label: "ヒストグラム平坦化", desc: "輝度ヒストグラムを平坦化してコントラストを上げます。", params: [] },
   { id: "clahe", label: "CLAHE", desc: "タイルごとに制限付きで平坦化します。暗い写真に効果的です。", params: [
     { name: "クリップ上限", min: 0.5, max: 16, step: 0.5, value: 3 },
     { name: "タイル数", min: 2, max: 16, step: 1, value: 8 },
   ] },
-  { group: "ぼかし" },
+  { group: "ぼかし・鮮鋭化" },
   { id: "gaussian", label: "ガウシアン", desc: "ガウス関数で平滑化します（Reflect101 境界）。", params: [
     { name: "σ", min: 0.3, max: 20, step: 0.1, value: 3 },
+  ] },
+  { id: "box", label: "平均化", desc: "ボックスフィルタ（移動平均）でぼかします。", params: [
+    { name: "サイズ", min: 3, max: 31, step: 2, value: 9 },
   ] },
   { id: "bilateral", label: "バイラテラル", desc: "エッジを保ったまま肌や空を滑らかにします。", params: [
     { name: "直径", min: 3, max: 15, step: 2, value: 5 },
@@ -20,21 +26,37 @@ const OPS = [
   { id: "median", label: "メディアン", desc: "ごま塩ノイズに強い中央値フィルタです。", params: [
     { name: "カーネル", min: 3, max: 9, step: 2, value: 5 },
   ] },
+  { id: "sharpen", label: "シャープ化", desc: "ラプラシアンを足して輪郭をくっきりさせます。", params: [
+    { name: "強さ", min: 0.1, max: 5, step: 0.1, value: 1 },
+  ] },
+  { group: "エフェクト" },
+  { id: "cartoon", label: "イラスト風", desc: "色を段階化し、適応的二値化の輪郭線を重ねます。", params: [
+    { name: "色の段数", min: 2, max: 16, step: 1, value: 6 },
+    { name: "線の感度", min: 1, max: 30, step: 1, value: 6 },
+  ] },
+  { id: "pixelate", label: "モザイク", desc: "ブロックごとの平均色で塗りつぶします。", params: [
+    { name: "ブロック", min: 2, max: 64, step: 1, value: 12 },
+  ] },
+  { id: "emboss", label: "エンボス", desc: "斜め方向の微分で浮き彫りのように見せます。", params: [] },
   { group: "エッジ" },
   { id: "canny", label: "Canny", desc: "ヒステリシスしきい値つきのエッジ検出です。", params: [
     { name: "下限", min: 0, max: 500, step: 5, value: 60 },
     { name: "上限", min: 0, max: 1000, step: 5, value: 150 },
   ] },
   { id: "sobel", label: "Sobel", desc: "|∂x| + |∂y| の勾配強度を表示します。", params: [] },
+  { id: "scharr", label: "Scharr", desc: "回転に強い 3×3 Scharr 微分の勾配強度です。", params: [] },
   { id: "laplacian", label: "ラプラシアン", desc: "二次微分の大きさを表示します。", params: [] },
-  { group: "二値化" },
+  { group: "二値化・解析" },
   { id: "otsu", label: "大津の二値化", desc: "しきい値を自動で選んで白黒にします。", params: [] },
   { id: "adaptive", label: "適応的二値化", desc: "局所平均との差で二値化します。書類の撮影に向いています。", params: [
     { name: "ブロック", min: 3, max: 51, step: 2, value: 15 },
     { name: "C", min: -50, max: 50, step: 1, value: 10 },
   ] },
+  { id: "contours", label: "輪郭抽出", desc: "大津の二値化で明るい領域を取り出し、その輪郭を描きます。", params: [] },
+  { id: "components", label: "ラベリング", desc: "つながった明るい領域ごとに色を塗り分けます（8 近傍）。", params: [] },
+  { id: "distance", label: "距離変換", desc: "明るい領域の各画素から背景までの距離を色で表します。", params: [] },
   { group: "モルフォロジー" },
-  ...["erode:収縮", "dilate:膨張", "open:オープニング", "close:クロージング", "gradient:勾配"].map((entry) => {
+  ...["erode:収縮", "dilate:膨張", "open:オープニング", "close:クロージング", "gradient:勾配", "tophat:トップハット", "blackhat:ブラックハット"].map((entry) => {
     const [id, label] = entry.split(":");
     return { id, label, desc: "楕円の構造要素でグレースケールのモルフォロジー演算をします。", params: [
       { name: "サイズ", min: 3, max: 31, step: 2, value: 7 },
@@ -47,6 +69,19 @@ const OPS = [
   ] },
   { id: "fast", label: "FAST", desc: "FAST-9 コーナー検出（非最大抑制あり）。", params: [
     { name: "しきい値", min: 5, max: 80, step: 1, value: 20 },
+  ] },
+  { id: "harris", label: "Harris", desc: "Harris のコーナー検出です。", params: [
+    { name: "最大数", min: 10, max: 1000, step: 10, value: 200 },
+  ] },
+  { id: "shitomasi", label: "Shi-Tomasi", desc: "最小固有値によるコーナー検出（Good Features to Track）です。", params: [
+    { name: "最大数", min: 10, max: 1000, step: 10, value: 200 },
+  ] },
+  { group: "動き（リアルタイム）" },
+  { id: "motion", label: "動き検出", desc: "前のフレームとの差分で動いた所を赤く表示します。リアルタイムで使ってください。", params: [
+    { name: "しきい値", min: 5, max: 100, step: 1, value: 25 },
+  ] },
+  { id: "flow", label: "オプティカルフロー", desc: "ブロックマッチングで動きの向きを色と矢印で表示します。リアルタイムで使ってください。", params: [
+    { name: "探索範囲", min: 2, max: 8, step: 1, value: 4 },
   ] },
 ];
 
@@ -235,6 +270,7 @@ async function startLive(facing = "environment") {
     return;
   }
   stopLive({ keepFrame: false });
+  worker.postMessage({ reset: true }); // motion/flow must not compare against an unrelated frame
   showError("");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -307,7 +343,14 @@ function renderStats(data) {
     ["サイズ", `${state.input.width} × ${state.input.height}`],
   ];
   if (state.op.id === "otsu") rows.push(["しきい値", String(Math.round(data.scalar))]);
-  if (state.op.id === "orb" || state.op.id === "fast") rows.push(["特徴点", String(Math.round(data.scalar))]);
+  const count = String(Math.round(data.scalar));
+  const extra = {
+    orb: "特徴点", fast: "特徴点", harris: "コーナー", shitomasi: "コーナー",
+    contours: "輪郭の数", components: "領域の数",
+  }[state.op.id];
+  if (extra) rows.push([extra, count]);
+  if (state.op.id === "motion") rows.push(["動いた面積", `${data.scalar.toFixed(1)} %`]);
+  if (state.op.id === "flow") rows.push(["動きのある格子", `${data.scalar.toFixed(0)} %`]);
   stats.replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement("dt");
     const dd = document.createElement("dd");
@@ -389,6 +432,7 @@ view.addEventListener("pointermove", (event) => {
 async function loadFile(file) {
   if (!file) return;
   stopLive({ keepFrame: false });
+  worker.postMessage({ reset: true }); // motion/flow must not compare against an unrelated frame
   showError("");
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -408,6 +452,7 @@ async function loadFile(file) {
 
 function sampleImage() {
   stopLive({ keepFrame: false });
+  worker.postMessage({ reset: true }); // motion/flow must not compare against an unrelated frame
   // Procedural scene with edges, gradients, texture, and a little noise.
   const width = 960;
   const height = 720;

@@ -19,6 +19,14 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- EasyImageProcessing grows from 18 to 36 operations: color negative, hue map,
+  gray-world white balance, box blur, sharpen, cartoon, mosaic, emboss, Scharr,
+  top-hat/black-hat, Harris and Shi–Tomasi corners, Otsu contours, connected
+  component labeling, distance transform, and two live-camera operations
+  (frame-difference motion and block-matching optical flow). `spatialrust-web`
+  gains `ImagePlayground`, which keeps the previous frame's luma for temporal
+  operations; `BrowserImagePlayground::reset` forgets it.
+
 - EasyImageProcessing: `/image/?live` opens straight into the real-time camera
   demo; the site's first call-to-action and the README link use it.
 
