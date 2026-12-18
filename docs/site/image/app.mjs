@@ -1,0 +1,413 @@
+// Mobile-first SpatialRust image playground: photos stay on the device and are
+// processed by the Rust/WASM build of spatialrust-vision inside a Web Worker.
+
+const OPS = [
+  { group: "基本" },
+  { id: "grayscale", label: "グレースケール", desc: "BT.601 輝度に変換します。", params: [] },
+  { id: "equalize", label: "ヒストグラム平坦化", desc: "輝度ヒストグラムを平坦化してコントラストを上げます。", params: [] },
+  { id: "clahe", label: "CLAHE", desc: "タイルごとに制限付きで平坦化します。暗い写真に効果的です。", params: [
+    { name: "クリップ上限", min: 0.5, max: 16, step: 0.5, value: 3 },
+    { name: "タイル数", min: 2, max: 16, step: 1, value: 8 },
+  ] },
+  { group: "ぼかし" },
+  { id: "gaussian", label: "ガウシアン", desc: "ガウス関数で平滑化します（Reflect101 境界）。", params: [
+    { name: "σ", min: 0.3, max: 20, step: 0.1, value: 3 },
+  ] },
+  { id: "bilateral", label: "バイラテラル", desc: "エッジを保ったまま肌や空を滑らかにします。", params: [
+    { name: "直径", min: 3, max: 15, step: 2, value: 5 },
+    { name: "色 σ", min: 1, max: 150, step: 1, value: 40 },
+  ] },
+  { id: "median", label: "メディアン", desc: "ごま塩ノイズに強い中央値フィルタです。", params: [
+    { name: "カーネル", min: 3, max: 9, step: 2, value: 5 },
+  ] },
+  { group: "エッジ" },
+  { id: "canny", label: "Canny", desc: "ヒステリシスしきい値つきのエッジ検出です。", params: [
+    { name: "下限", min: 0, max: 500, step: 5, value: 60 },
+    { name: "上限", min: 0, max: 1000, step: 5, value: 150 },
+  ] },
+  { id: "sobel", label: "Sobel", desc: "|∂x| + |∂y| の勾配強度を表示します。", params: [] },
+  { id: "laplacian", label: "ラプラシアン", desc: "二次微分の大きさを表示します。", params: [] },
+  { group: "二値化" },
+  { id: "otsu", label: "大津の二値化", desc: "しきい値を自動で選んで白黒にします。", params: [] },
+  { id: "adaptive", label: "適応的二値化", desc: "局所平均との差で二値化します。書類の撮影に向いています。", params: [
+    { name: "ブロック", min: 3, max: 51, step: 2, value: 15 },
+    { name: "C", min: -50, max: 50, step: 1, value: 10 },
+  ] },
+  { group: "モルフォロジー" },
+  ...["erode:収縮", "dilate:膨張", "open:オープニング", "close:クロージング", "gradient:勾配"].map((entry) => {
+    const [id, label] = entry.split(":");
+    return { id, label, desc: "楕円の構造要素でグレースケールのモルフォロジー演算をします。", params: [
+      { name: "サイズ", min: 3, max: 31, step: 2, value: 7 },
+    ] };
+  }),
+  { group: "特徴点" },
+  { id: "orb", label: "ORB", desc: "FAST コーナー + 方向つき BRIEF 記述子。円は大きさと向きを表します。", params: [
+    { name: "最大数", min: 10, max: 2000, step: 10, value: 500 },
+    { name: "FAST しきい値", min: 5, max: 80, step: 1, value: 20 },
+  ] },
+  { id: "fast", label: "FAST", desc: "FAST-9 コーナー検出（非最大抑制あり）。", params: [
+    { name: "しきい値", min: 5, max: 80, step: 1, value: 20 },
+  ] },
+];
+
+const $ = (id) => document.getElementById(id);
+const view = $("view");
+const ctx = view.getContext("2d");
+const chips = $("chips");
+const paramsBox = $("params");
+const stats = $("stats");
+const busy = $("busy");
+const errorBox = $("error");
+
+const state = {
+  op: OPS.find((op) => op.id === "canny"),
+  values: new Map(),
+  source: null, // { canvas, name }
+  input: null, // { rgba: Uint8ClampedArray, width, height }
+  output: null, // canvas
+  keypoints: new Float32Array(0),
+  split: 0.5,
+  pending: false,
+  queued: false,
+  requestId: 0,
+};
+
+const worker = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+worker.onerror = (event) => showError(`Worker を起動できませんでした: ${event.message ?? "unknown error"}`);
+
+function showError(message) {
+  errorBox.textContent = message;
+  errorBox.hidden = !message;
+}
+
+function valuesFor(op) {
+  if (!state.values.has(op.id)) state.values.set(op.id, op.params.map((p) => p.value));
+  return state.values.get(op.id);
+}
+
+function renderChips() {
+  chips.replaceChildren();
+  for (const op of OPS) {
+    if (op.group) {
+      const span = document.createElement("span");
+      span.className = "group";
+      span.textContent = op.group;
+      chips.append(span);
+      continue;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.dataset.op = op.id;
+    button.textContent = op.label;
+    button.setAttribute("aria-selected", String(op === state.op));
+    button.addEventListener("click", () => selectOp(op));
+    chips.append(button);
+  }
+}
+
+function renderParams() {
+  const op = state.op;
+  const values = valuesFor(op);
+  paramsBox.replaceChildren();
+  const desc = document.createElement("p");
+  desc.className = "desc";
+  desc.textContent = op.desc;
+  paramsBox.append(desc);
+  op.params.forEach((param, index) => {
+    const label = document.createElement("label");
+    const output = document.createElement("output");
+    const input = document.createElement("input");
+    Object.assign(input, { type: "range", min: param.min, max: param.max, step: param.step, value: values[index] });
+    output.textContent = format(values[index]);
+    label.append(param.name, output, input);
+    input.addEventListener("input", () => {
+      values[index] = Number(input.value);
+      output.textContent = format(values[index]);
+      schedule();
+    });
+    paramsBox.append(label);
+  });
+}
+
+function format(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function selectOp(op) {
+  state.op = op;
+  for (const button of chips.querySelectorAll("button")) {
+    button.setAttribute("aria-selected", String(button.dataset.op === op.id));
+  }
+  renderParams();
+  schedule();
+}
+
+function maxSide() {
+  return Number($("size").value);
+}
+
+function prepareInput() {
+  if (!state.source) return;
+  const src = state.source.canvas;
+  const scale = Math.min(1, maxSide() / Math.max(src.width, src.height));
+  const width = Math.max(1, Math.round(src.width * scale));
+  const height = Math.max(1, Math.round(src.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  c.imageSmoothingQuality = "high";
+  c.drawImage(src, 0, 0, width, height);
+  state.input = { rgba: c.getImageData(0, 0, width, height).data, width, height, canvas };
+  state.output = null;
+  state.keypoints = new Float32Array(0);
+  view.width = width;
+  view.height = height;
+  draw();
+  schedule();
+}
+
+function schedule() {
+  if (!state.input) return;
+  if (state.pending) {
+    state.queued = true;
+    return;
+  }
+  run();
+}
+
+function run() {
+  const { rgba, width, height } = state.input;
+  const op = state.op;
+  const params = valuesFor(op).slice();
+  if (op.id === "canny" && params[0] > params[1]) params.reverse();
+  const copy = rgba.slice().buffer;
+  state.pending = true;
+  state.queued = false;
+  busy.hidden = false;
+  const id = ++state.requestId;
+  worker.postMessage({ id, rgba: copy, width, height, operation: op.id, params }, [copy]);
+}
+
+worker.onmessage = ({ data }) => {
+  state.pending = false;
+  busy.hidden = true;
+  if (data.ok && data.id === state.requestId && state.input) {
+    const { width, height } = state.input;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data.rgba), width, height), 0, 0);
+    state.output = canvas;
+    state.keypoints = new Float32Array(data.keypoints);
+    showError("");
+    renderStats(data);
+    draw();
+  } else if (!data.ok) {
+    showError(data.error.replace(/^Error:\s*/, ""));
+  }
+  if (state.queued) run();
+};
+
+function renderStats(data) {
+  const rows = [
+    ["処理時間", `${data.ms.toFixed(1)} ms`],
+    ["サイズ", `${state.input.width} × ${state.input.height}`],
+  ];
+  if (state.op.id === "otsu") rows.push(["しきい値", String(Math.round(data.scalar))]);
+  if (state.op.id === "orb" || state.op.id === "fast") rows.push(["特徴点", String(Math.round(data.scalar))]);
+  stats.replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = k;
+    dd.textContent = v;
+    return [dt, dd];
+  }));
+}
+
+function drawKeypoints(target) {
+  const kp = state.keypoints;
+  if (!kp.length) return;
+  const lineWidth = Math.max(1, view.width / 600);
+  target.lineWidth = lineWidth;
+  for (let i = 0; i + 3 < kp.length; i += 4) {
+    const [x, y, size, angle] = [kp[i], kp[i + 1], kp[i + 2], kp[i + 3]];
+    const radius = Math.max(3 * lineWidth, Number.isFinite(size) ? size / 2 : 3);
+    const hue = (i * 37) % 360;
+    target.strokeStyle = `hsl(${hue} 90% 60%)`;
+    target.beginPath();
+    target.arc(x, y, radius, 0, Math.PI * 2);
+    if (Number.isFinite(angle)) {
+      const rad = (angle * Math.PI) / 180;
+      target.moveTo(x, y);
+      target.lineTo(x + radius * Math.cos(rad), y + radius * Math.sin(rad));
+    }
+    target.stroke();
+  }
+}
+
+function draw() {
+  if (!state.input) return;
+  const { width, height, canvas: input } = state.input;
+  const splitX = Math.round(width * state.split);
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(input, 0, 0);
+  if (state.output) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(splitX, 0, width - splitX, height);
+    ctx.clip();
+    ctx.drawImage(state.output, 0, 0);
+    drawKeypoints(ctx);
+    ctx.restore();
+  }
+  const lineWidth = Math.max(2, width / 300);
+  ctx.fillStyle = "#57d3b0";
+  ctx.fillRect(splitX - lineWidth / 2, 0, lineWidth, height);
+  const knob = Math.max(10, width / 40);
+  ctx.beginPath();
+  ctx.arc(splitX, height / 2, knob, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#062117";
+  ctx.font = `bold ${Math.round(knob)}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("⇔", splitX, height / 2);
+}
+
+// Before/after slider: drag anywhere on the image. Horizontal drags move the split,
+// vertical gestures keep scrolling the page (touch-action: pan-y).
+function setSplitFromEvent(event) {
+  const rect = view.getBoundingClientRect();
+  // The canvas keeps its aspect ratio inside the box (object-fit: contain).
+  const scale = Math.min(rect.width / view.width, rect.height / view.height);
+  const drawnWidth = view.width * scale;
+  const left = rect.left + (rect.width - drawnWidth) / 2;
+  state.split = Math.min(1, Math.max(0, (event.clientX - left) / drawnWidth));
+  draw();
+}
+view.addEventListener("pointerdown", (event) => {
+  view.setPointerCapture(event.pointerId);
+  setSplitFromEvent(event);
+});
+view.addEventListener("pointermove", (event) => {
+  if (view.hasPointerCapture(event.pointerId)) setSplitFromEvent(event);
+});
+
+async function loadFile(file) {
+  if (!file) return;
+  showError("");
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    // Keep a capped full-resolution copy so the resolution selector can re-downscale.
+    const cap = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * cap);
+    canvas.height = Math.round(bitmap.height * cap);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    state.source = { canvas, name: file.name.replace(/\.[^.]+$/, "") || "photo" };
+    prepareInput();
+  } catch (error) {
+    showError(`画像を読み込めませんでした（${error.message ?? error}）。JPEG / PNG / WebP をお試しください。`);
+  }
+}
+
+function sampleImage() {
+  // Procedural scene with edges, gradients, texture, and a little noise.
+  const width = 960;
+  const height = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext("2d");
+  const sky = c.createLinearGradient(0, 0, 0, height * 0.6);
+  sky.addColorStop(0, "#1d3b6b");
+  sky.addColorStop(1, "#f2a65a");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, width, height);
+  c.fillStyle = "#ffe8a3";
+  c.beginPath();
+  c.arc(width * 0.72, height * 0.32, 70, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#24324a";
+  c.beginPath();
+  c.moveTo(0, height * 0.62);
+  c.lineTo(width * 0.22, height * 0.38);
+  c.lineTo(width * 0.42, height * 0.6);
+  c.lineTo(width * 0.6, height * 0.44);
+  c.lineTo(width, height * 0.66);
+  c.lineTo(width, height);
+  c.lineTo(0, height);
+  c.fill();
+  // Buildings with lit windows give ORB/FAST plenty of corners.
+  let x = 30;
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  while (x < width - 40) {
+    const w = 60 + rand() * 70;
+    const h = 120 + rand() * 200;
+    c.fillStyle = `hsl(${210 + rand() * 30} 25% ${14 + rand() * 10}%)`;
+    c.fillRect(x, height - h, w, h);
+    for (let wy = height - h + 12; wy < height - 16; wy += 22) {
+      for (let wx = x + 8; wx < x + w - 12; wx += 18) {
+        if (rand() > 0.45) {
+          c.fillStyle = rand() > 0.5 ? "#ffd479" : "#9fd3ff";
+          c.fillRect(wx, wy, 9, 12);
+        }
+      }
+    }
+    x += w + 8;
+  }
+  c.fillStyle = "#ffffff";
+  c.font = "bold 64px system-ui, sans-serif";
+  c.fillText("SpatialRust", 40, 90);
+  const img = c.getImageData(0, 0, width, height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (rand() - 0.5) * 18;
+    img.data[i] += n;
+    img.data[i + 1] += n;
+    img.data[i + 2] += n;
+  }
+  c.putImageData(img, 0, 0);
+  state.source = { canvas, name: "sample" };
+  prepareInput();
+}
+
+async function saveResult() {
+  if (!state.output) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = state.output.width;
+  canvas.height = state.output.height;
+  const c = canvas.getContext("2d");
+  c.drawImage(state.output, 0, 0);
+  drawKeypoints(c);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const name = `${state.source?.name ?? "image"}-${state.op.id}.png`;
+  const file = new File([blob], name, { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: "SpatialRust" });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$("camera").addEventListener("change", (e) => loadFile(e.target.files[0]));
+$("photo").addEventListener("change", (e) => loadFile(e.target.files[0]));
+$("sample").addEventListener("click", sampleImage);
+$("size").addEventListener("change", prepareInput);
+$("save").addEventListener("click", saveResult);
+
+// Default to 768 px on small screens to keep blurs snappy on phones.
+if (window.matchMedia("(max-width: 700px)").matches) $("size").value = "768";
+renderChips();
+renderParams();
+sampleImage();

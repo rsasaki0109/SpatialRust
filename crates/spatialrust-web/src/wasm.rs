@@ -159,6 +159,58 @@ impl BrowserPointCloudPlayground {
     }
 }
 
+/// Single-image processing for the browser image playground.
+///
+/// `process` copies the JS RGBA bytes into Rust, runs one CPU vision operation,
+/// and returns a new RGBA copy; keypoints and the scalar of the last call are
+/// kept for `keypoints` / `scalar`.
+#[cfg(feature = "image-playground")]
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct BrowserImagePlayground {
+    keypoints: Vec<f32>,
+    scalar: f64,
+}
+
+#[cfg(feature = "image-playground")]
+#[wasm_bindgen]
+impl BrowserImagePlayground {
+    /// Creates an empty playground.
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> BrowserImagePlayground {
+        Self { keypoints: Vec::new(), scalar: f64::NAN }
+    }
+
+    /// Runs `operation` with up to three numeric parameters; returns RGBA8 pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process(
+        &mut self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+        operation: &str,
+        p0: f64,
+        p1: f64,
+        p2: f64,
+    ) -> Result<Vec<u8>, JsValue> {
+        let operation = crate::ImageOperation::parse(operation, [p0, p1, p2]).map_err(js_error)?;
+        let output = crate::process_rgba(rgba, width, height, operation).map_err(js_error)?;
+        self.keypoints = output.keypoints.iter().flatten().copied().collect();
+        self.scalar = output.scalar;
+        Ok(output.rgba)
+    }
+
+    /// Keypoints of the last call as `x, y, size, angle_degrees` quadruples.
+    pub fn keypoints(&self) -> Vec<f32> {
+        self.keypoints.clone()
+    }
+
+    /// Operation-specific scalar of the last call (Otsu threshold, keypoint count) or NaN.
+    pub fn scalar(&self) -> f64 {
+        self.scalar
+    }
+}
+
 /// Browser-visible cooperative cancellation backed by `AbortController`.
 #[wasm_bindgen]
 pub struct BrowserRangeAbort {
