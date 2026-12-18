@@ -19,6 +19,9 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- EasyImageProcessing: `/image/?live` opens straight into the real-time camera
+  demo; the site's first call-to-action and the README link use it.
+
 - Name the image playground **EasyImageProcessing** (title, heading, nav,
   README, Open Graph tags); the URL stays `/image/`.
 

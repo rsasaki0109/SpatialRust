@@ -503,4 +503,15 @@ $("save").addEventListener("click", saveResult);
 if (window.matchMedia("(max-width: 700px)").matches) $("size").value = "768";
 renderChips();
 renderParams();
+// Bring the preselected operation chip into view in the horizontal chip row.
+{
+  const selected = chips.querySelector('[aria-selected="true"]');
+  chips.scrollLeft = selected.offsetLeft - (chips.clientWidth - selected.offsetWidth) / 2;
+}
 sampleImage();
+
+// `?live` opens straight into the real-time camera demo (shareable link / QR code).
+if (new URLSearchParams(location.search).has("live")) {
+  document.querySelector(".source-row").scrollIntoView({ block: "start" });
+  startLive();
+}

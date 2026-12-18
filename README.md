@@ -49,7 +49,7 @@ present the saved outputs; playback speed is independent of processing latency.
 
 <p align="center"><sub>Actual Rust outputs · public PCL scan + real TUM camera recording · playback is not a speed benchmark.<br>TUM RGB-D: Sturm et al., IROS 2012 · CC BY 4.0; reduced and annotated. <a href="docs/README_VISUALS.md">Sources &amp; regeneration</a>.</sub></p>
 
-**[📷 EasyImageProcessing — try image processing on your phone →](https://rsasaki0109.github.io/SpatialRust/image/)**
+**[📷 EasyImageProcessing — real-time image processing on your phone →](https://rsasaki0109.github.io/SpatialRust/image/?live)**
 Point your phone camera (or pick a photo) and switch live between blur, CLAHE, Canny, thresholds, morphology and
 ORB/FAST features as Rust/WASM in the browser; the photo never leaves the device.
 
