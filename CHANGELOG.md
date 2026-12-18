@@ -19,6 +19,9 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Name the image playground **EasyImageProcessing** (title, heading, nav,
+  README, Open Graph tags); the URL stays `/image/`.
+
 - Add a real-time camera mode to the image playground: the phone camera feed
   (`getUserMedia`, rear camera by default with a front/back toggle) is
   processed frame by frame in the Web Worker at 320–480 px, with a live FPS
