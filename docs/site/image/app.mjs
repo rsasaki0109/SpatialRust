@@ -85,6 +85,18 @@ const OPS = [
   ] },
 ];
 
+const GROUP_ICONS = {
+  "基本・色": "🎨", "ぼかし・鮮鋭化": "💧", "エフェクト": "✨", "エッジ": "📐",
+  "二値化・解析": "🔬", "モルフォロジー": "🧱", "特徴点": "🎯", "動き（リアルタイム）": "🏃",
+};
+// Group the flat OPS list into categories for the tab bar.
+const GROUPS = [];
+for (const entry of OPS) {
+  if (entry.group) GROUPS.push({ name: entry.group, icon: GROUP_ICONS[entry.group] ?? "•", ops: [] });
+  else GROUPS.at(-1).ops.push(entry);
+}
+const groupOf = (op) => GROUPS.find((group) => group.ops.includes(op));
+
 const $ = (id) => document.getElementById(id);
 const view = $("view");
 const ctx = view.getContext("2d");
@@ -124,16 +136,31 @@ function valuesFor(op) {
   return state.values.get(op.id);
 }
 
+function renderGroups() {
+  const tabs = $("groups");
+  tabs.replaceChildren();
+  for (const group of GROUPS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.dataset.group = group.name;
+    button.setAttribute("aria-selected", String(group === state.group));
+    const count = document.createElement("span");
+    count.className = "count";
+    count.textContent = group.ops.length;
+    button.append(`${group.icon} ${group.name}`, count);
+    button.addEventListener("click", () => {
+      state.group = group;
+      for (const tab of tabs.querySelectorAll("button")) tab.setAttribute("aria-selected", String(tab === button));
+      renderChips();
+    });
+    tabs.append(button);
+  }
+}
+
 function renderChips() {
   chips.replaceChildren();
-  for (const op of OPS) {
-    if (op.group) {
-      const span = document.createElement("span");
-      span.className = "group";
-      span.textContent = op.group;
-      chips.append(span);
-      continue;
-    }
+  for (const op of state.group.ops) {
     const button = document.createElement("button");
     button.type = "button";
     button.role = "tab";
@@ -160,9 +187,12 @@ function renderParams() {
     Object.assign(input, { type: "range", min: param.min, max: param.max, step: param.step, value: values[index] });
     output.textContent = format(values[index]);
     label.append(param.name, output, input);
+    const fill = () => input.style.setProperty("--fill", `${((input.value - param.min) / (param.max - param.min)) * 100}%`);
+    fill();
     input.addEventListener("input", () => {
       values[index] = Number(input.value);
       output.textContent = format(values[index]);
+      fill();
       schedule();
     });
     paramsBox.append(label);
@@ -175,6 +205,7 @@ function format(value) {
 
 function selectOp(op) {
   state.op = op;
+  $("hud-op").textContent = `${groupOf(op).icon} ${op.label}`;
   for (const button of chips.querySelectorAll("button")) {
     button.setAttribute("aria-selected", String(button.dataset.op === op.id));
   }
@@ -281,8 +312,7 @@ async function startLive(facing = "environment") {
     await video.play();
     state.live = { stream, facing, last: performance.now(), fps: 0 };
     if (maxSide() > 640) $("size").value = "480";
-    liveButton.textContent = "⏹ 停止";
-    flipButton.hidden = false;
+    setLiveUi(true);
     state.pending = false;
     captureLiveFrame();
   } catch (error) {
@@ -295,8 +325,7 @@ function stopLive({ keepFrame = true } = {}) {
   for (const track of state.live.stream.getTracks()) track.stop();
   video.srcObject = null;
   state.live = null;
-  liveButton.textContent = "🎥 リアルタイム";
-  flipButton.hidden = true;
+  setLiveUi(false);
   if (keepFrame && state.input) {
     // Keep the last frame so sliders and save still work on a still image.
     const canvas = document.createElement("canvas");
@@ -306,6 +335,15 @@ function stopLive({ keepFrame = true } = {}) {
     state.source = { canvas, name: "camera" };
     state.input = { ...state.input, canvas };
   }
+}
+
+function setLiveUi(on) {
+  liveButton.classList.toggle("on", on);
+  liveButton.setAttribute("aria-pressed", String(on));
+  $("live-label").textContent = on ? "STOP" : "LIVE";
+  flipButton.disabled = !on;
+  $("hud-live").hidden = !on;
+  $("viewer").classList.toggle("live", on);
 }
 
 function captureLiveFrame() {
@@ -351,13 +389,18 @@ function renderStats(data) {
   if (extra) rows.push([extra, count]);
   if (state.op.id === "motion") rows.push(["動いた面積", `${data.scalar.toFixed(1)} %`]);
   if (state.op.id === "flow") rows.push(["動きのある格子", `${data.scalar.toFixed(0)} %`]);
-  stats.replaceChildren(...rows.flatMap(([k, v]) => {
+  stats.replaceChildren(...rows.map(([k, v]) => {
+    const cell = document.createElement("div");
     const dt = document.createElement("dt");
     const dd = document.createElement("dd");
     dt.textContent = k;
     dd.textContent = v;
-    return [dt, dd];
+    cell.append(dt, dd);
+    return cell;
   }));
+  $("hud-perf").textContent = state.live
+    ? `${state.live.fps.toFixed(0)} fps · ${data.ms.toFixed(0)} ms`
+    : `${data.ms.toFixed(0)} ms`;
 }
 
 function drawKeypoints(target) {
@@ -396,18 +439,31 @@ function draw() {
     drawKeypoints(ctx);
     ctx.restore();
   }
-  const lineWidth = Math.max(2, width / 300);
-  ctx.fillStyle = "#57d3b0";
+  // Divider: thin white line with a glow and a round handle with chevrons.
+  const lineWidth = Math.max(1.5, width / 420);
+  ctx.save();
+  ctx.shadowColor = "rgba(106, 168, 255, .9)";
+  ctx.shadowBlur = Math.max(6, width / 80);
+  ctx.fillStyle = "#fff";
   ctx.fillRect(splitX - lineWidth / 2, 0, lineWidth, height);
-  const knob = Math.max(10, width / 40);
+  const knob = Math.max(11, width / 36);
   ctx.beginPath();
   ctx.arc(splitX, height / 2, knob, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#062117";
-  ctx.font = `bold ${Math.round(knob)}px system-ui, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("⇔", splitX, height / 2);
+  ctx.restore();
+  ctx.strokeStyle = "#1b2740";
+  ctx.lineWidth = Math.max(2, knob / 6);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const c = knob * 0.32;
+  ctx.beginPath();
+  ctx.moveTo(splitX - c * 0.4, height / 2 - c);
+  ctx.lineTo(splitX - c * 1.4, height / 2);
+  ctx.lineTo(splitX - c * 0.4, height / 2 + c);
+  ctx.moveTo(splitX + c * 0.4, height / 2 - c);
+  ctx.lineTo(splitX + c * 1.4, height / 2);
+  ctx.lineTo(splitX + c * 0.4, height / 2 + c);
+  ctx.stroke();
 }
 
 // Before/after slider: drag anywhere on the image. Horizontal drags move the split,
@@ -422,6 +478,7 @@ function setSplitFromEvent(event) {
   draw();
 }
 view.addEventListener("pointerdown", (event) => {
+  $("hint").classList.add("gone");
   view.setPointerCapture(event.pointerId);
   setSplitFromEvent(event);
 });
@@ -546,17 +603,20 @@ $("save").addEventListener("click", saveResult);
 
 // Default to 768 px on small screens to keep blurs snappy on phones.
 if (window.matchMedia("(max-width: 700px)").matches) $("size").value = "768";
+state.group = groupOf(state.op);
+renderGroups();
 renderChips();
-renderParams();
-// Bring the preselected operation chip into view in the horizontal chip row.
+selectOp(state.op);
 {
-  const selected = chips.querySelector('[aria-selected="true"]');
-  chips.scrollLeft = selected.offsetLeft - (chips.clientWidth - selected.offsetWidth) / 2;
+  // Bring the selected category tab into view.
+  const tabs = $("groups");
+  const selected = tabs.querySelector('[aria-selected="true"]');
+  tabs.scrollLeft = selected.offsetLeft - (tabs.clientWidth - selected.offsetWidth) / 2;
 }
 sampleImage();
 
 // `?live` opens straight into the real-time camera demo (shareable link / QR code).
 if (new URLSearchParams(location.search).has("live")) {
-  document.querySelector(".source-row").scrollIntoView({ block: "start" });
+  document.querySelector(".stage").scrollIntoView({ block: "start" });
   startLive();
 }
