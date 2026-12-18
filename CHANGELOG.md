@@ -19,6 +19,11 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- Redesign the EasyImageProcessing page as a camera app: edge-to-edge preview
+  with glass HUD (operation, LIVE indicator, fps/ms), a round LIVE/STOP shutter
+  dock, category tabs over the 36 operations, gradient sliders and stat tiles,
+  and a glowing before/after divider.
+
 - EasyImageProcessing grows from 18 to 36 operations: color negative, hue map,
   gray-world white balance, box blur, sharpen, cartoon, mosaic, emboss, Scharr,
   top-hat/black-hat, Harris and Shi–Tomasi corners, Otsu contours, connected

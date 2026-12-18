@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#08111f">
-  <meta name="description" content="EasyImageProcessing: switch between blur, edges, CLAHE, thresholds, morphology, and ORB/FAST features on your phone camera in real time. Runs on-device with SpatialRust (Rust/WASM).">
+  <meta name="theme-color" content="#05080f">
+  <meta name="description" content="EasyImageProcessing: switch between 36 image-processing operations (blur, edges, CLAHE, thresholds, morphology, ORB/FAST/Harris, motion, optical flow) on your phone camera in real time. Runs on-device with SpatialRust (Rust/WASM).">
   <meta property="og:title" content="EasyImageProcessing">
   <meta property="og:description" content="スマホのカメラで画像処理の手法を切り替えて試せる。インストール不要・端末内で処理（Rust/WASM）。">
   <meta property="og:url" content="https://rsasaki0109.github.io/SpatialRust/image/">
@@ -13,38 +13,46 @@
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="image.css">
 </head>
-<body>
-  <header><nav class="wrap"><a class="brand" href="../index.html">SpatialRust</a><div class="nav-links"><a href="./" aria-current="page">EasyImageProcessing</a><a href="../pointcloud/">Point cloud</a><a href="../camera/">Camera</a><a href="https://github.com/rsasaki0109/SpatialRust">GitHub</a></div></nav></header>
-  <main class="wrap image-playground">
-    <section class="intro">
-      <div class="eyebrow">by SpatialRust · Rust → WebAssembly · 端末内で処理</div>
-      <h1>EasyImageProcessing</h1>
-      <p class="lead">スマホのカメラ映像や写真に SpatialRust の画像処理をリアルタイムでかけてみましょう。映像や写真はアップロードされず、すべてブラウザ内の Rust/WASM で処理されます。</p>
+<body class="eip">
+  <header class="appbar">
+    <a class="logo" href="./" aria-label="EasyImageProcessing">Easy<b>Image</b>Processing</a>
+    <nav class="appbar-links"><a href="../index.html">SpatialRust</a><a href="https://github.com/rsasaki0109/SpatialRust">GitHub</a></nav>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="プレビュー">
+      <div class="viewer" id="viewer">
+        <canvas id="view" aria-label="処理前と処理後の比較。左右にドラッグして境界を動かせます。"></canvas>
+        <div class="hud hud-top">
+          <span class="pill pill-op" id="hud-op"></span>
+          <span class="pill pill-live" id="hud-live" hidden><i></i>LIVE</span>
+          <span class="pill pill-perf" id="hud-perf"></span>
+        </div>
+        <div class="hud hud-bottom"><span>BEFORE</span><span>AFTER</span></div>
+        <div class="hint" id="hint">↔ ドラッグで見比べ</div>
+        <div class="busy" id="busy" hidden><i></i>処理中</div>
+        <div class="error" id="error" hidden></div>
+        <video id="video" playsinline muted hidden></video>
+      </div>
+
+      <div class="dock" aria-label="画像の入力">
+        <label class="dock-btn"><span class="ico">🖼</span><span>写真</span><input type="file" id="photo" accept="image/*" hidden></label>
+        <label class="dock-btn"><span class="ico">📷</span><span>撮影</span><input type="file" id="camera" accept="image/*" capture="environment" hidden></label>
+        <button class="shutter" id="live" type="button" aria-pressed="false" aria-label="リアルタイム処理の開始・停止">
+          <span class="shutter-core"></span>
+          <span class="shutter-label" id="live-label">LIVE</span>
+        </button>
+        <button class="dock-btn" id="flip" type="button" disabled><span class="ico">🔄</span><span>切替</span></button>
+        <button class="dock-btn" id="save" type="button"><span class="ico">💾</span><span>保存</span></button>
+      </div>
     </section>
 
-    <section class="source-row" aria-label="画像の入力">
-      <button class="button primary" id="live" type="button">🎥 リアルタイム</button>
-      <button class="button" id="flip" type="button" hidden>🔄 カメラ切替</button>
-      <label class="button">📷 撮影<input type="file" id="camera" accept="image/*" capture="environment" hidden></label>
-      <label class="button">🖼 写真を選ぶ<input type="file" id="photo" accept="image/*" hidden></label>
-      <button class="button" id="sample" type="button">✨ サンプル</button>
-    </section>
-
-    <section class="viewer">
-      <canvas id="view" aria-label="処理前と処理後の比較。左右にドラッグして境界を動かせます。"></canvas>
-      <div class="badge left">元画像</div>
-      <div class="badge right" id="result-badge">処理後</div>
-      <div class="busy" id="busy" hidden>処理中…</div>
-      <div class="error" id="error" hidden></div>
-      <video id="video" playsinline muted hidden></video>
-    </section>
-    <p class="hint">画像を左右にドラッグすると処理前／処理後を見比べられます。</p>
-
-    <section class="ops" aria-label="処理の種類">
-      <div class="chips" id="chips" role="tablist"></div>
+    <section class="panel" aria-label="処理の種類">
+      <div class="tabs" id="groups" role="tablist" aria-label="カテゴリ"></div>
+      <div class="chips" id="chips" role="tablist" aria-label="処理"></div>
       <div class="params" id="params"></div>
       <dl class="stats" id="stats"></dl>
-      <div class="row">
+      <div class="settings">
         <label class="size">解像度
           <select id="size">
             <option value="320">320 px</option>
@@ -55,11 +63,14 @@
             <option value="1536">1536 px</option>
           </select>
         </label>
-        <button class="button" id="save" type="button">💾 保存・共有</button>
+        <button class="ghost" id="sample" type="button">✨ サンプル画像</button>
       </div>
     </section>
 
-    <p class="notice">処理はシングルスレッドの WASM（CPU）です。カメラ映像や大きな写真は長辺を選んだ解像度に縮小してから処理します。リアルタイムでは 320〜480 px が快適です。バイラテラルや ORB など重い処理はフレームレートが下がります。実装: <a href="https://github.com/rsasaki0109/SpatialRust/blob/main/crates/spatialrust-web/src/image_playground.rs">image_playground.rs</a> / <a href="https://github.com/rsasaki0109/SpatialRust/tree/main/crates/spatialrust-vision">spatialrust-vision</a></p>
+    <footer class="about">
+      <p><b>36</b> 種類の画像処理を、スマホのカメラ映像にそのままかけられます。映像や写真はアップロードされず、すべてブラウザ内の Rust/WASM（シングルスレッド CPU）で処理されます。リアルタイムでは 320〜480 px が快適です。</p>
+      <p class="credit">Powered by <a href="https://github.com/rsasaki0109/SpatialRust">SpatialRust</a> · <a href="https://github.com/rsasaki0109/SpatialRust/blob/main/crates/spatialrust-web/src/image_playground.rs">image_playground.rs</a> · <a href="https://github.com/rsasaki0109/SpatialRust/tree/main/crates/spatialrust-vision">spatialrust-vision</a></p>
+    </footer>
   </main>
   <script type="module" src="app.mjs"></script>
 </body>
