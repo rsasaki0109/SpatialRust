@@ -19,6 +19,10 @@ removed no sooner than the next major (see `docs/API_STABILITY.md`).
 
 ## [Unreleased]
 
+- `scripts/promo/make_promo.sh` rebuilds the EasyImageProcessing promo video
+  (1080×1920): it builds the playground, plays a TUM RGB-D clip (CC BY 4.0)
+  as a fake camera in Playwright Chromium, records scripted taps through a
+  phone-frame stage page and encodes the result with ffmpeg.
 - Redesign the EasyImageProcessing page as a camera app: edge-to-edge preview
   with glass HUD (operation, LIVE indicator, fps/ms), a round LIVE/STOP shutter
   dock, category tabs over the 36 operations, gradient sliders and stat tiles,

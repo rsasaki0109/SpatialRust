@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #060d18; color: #e8eef8;
+    font-family: "Inter", "IPAPGothic", "IPAGothic", "WenQuanYi Zen Hei", sans-serif; }
+  body::before { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(900px 700px at 80% 8%, rgba(87, 211, 176, .22), transparent 70%),
+                radial-gradient(800px 800px at 10% 95%, rgba(96, 140, 255, .18), transparent 70%),
+                linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 60px 60px,
+                linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 60px 60px; }
+  .scene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .scene { pointer-events: none; }
+  .scene.on { opacity: 1; pointer-events: auto; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .logo { font-size: 92px; font-weight: 800; letter-spacing: -3px; line-height: 1; }
+  .logo span { color: #57d3b0; }
+  .tag { margin-top: 44px; font-size: 54px; font-weight: 700; line-height: 1.45; }
+  .sub { margin-top: 30px; font-size: 34px; color: #9fb0c7; }
+  #title .logo, #title .tag, #title .sub { opacity: 0; transform: translateY(40px); transition: all .9s cubic-bezier(.2,.8,.2,1); }
+  #title.on .logo { opacity: 1; transform: none; }
+  #title.on .tag { opacity: 1; transform: none; transition-delay: .45s; }
+  #title.on .sub { opacity: 1; transform: none; transition-delay: .9s; }
+
+  #demo .brand { position: absolute; top: 58px; width: 100%; text-align: center; font-size: 46px; font-weight: 800; letter-spacing: -1px; }
+  #demo .brand span { color: #57d3b0; }
+  #phone { position: absolute; left: 50%; top: 140px; width: 707px; height: 1496px; margin-left: -353px;
+    border-radius: 84px; background: #0b0f16; padding: 22px; box-shadow: 0 0 0 4px #2b3a52, 0 40px 120px rgba(0,0,0,.6), 0 0 160px rgba(87,211,176,.15);
+    transform: translateY(80px) scale(.96); transition: transform 1s cubic-bezier(.2,.8,.2,1); }
+  #demo.on #phone { transform: none; }
+  #screen { position: relative; width: 663px; height: 1452px; border-radius: 64px; overflow: hidden; background: #05080f; }
+  iframe { position: absolute; left: 0; top: 0; width: 390px; height: 854px; border: 0; transform: scale(1.7); transform-origin: 0 0; }
+  #caption { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; }
+  #caption .name { display: inline-block; font-size: 66px; font-weight: 800; padding: 14px 44px; border-radius: 999px;
+    background: linear-gradient(120deg, #57d3b0, #6aa8ff 50%, #b27bff); color: #04121a; box-shadow: 0 16px 50px rgba(106,168,255,.4); transition: transform .35s cubic-bezier(.2,1.4,.4,1); }
+  #caption .name.pop { transform: scale(1.12); }
+  #caption .desc { margin-top: 18px; font-size: 36px; color: #c9d6e8; text-shadow: 0 2px 12px #000; }
+  #caption { opacity: 0; transition: opacity .3s; } #caption.on { opacity: 1; }
+  #tap { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 6px solid #fff;
+    background: rgba(255,255,255,.25); pointer-events: none; opacity: 0; transform: scale(.4); z-index: 10; }
+  #tap.go { animation: tap .7s ease-out; }
+  @keyframes tap { 0% { opacity: .95; transform: scale(.4); } 60% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.25); } }
+
+  #outro .points { margin-top: 56px; font-size: 44px; line-height: 1.9; text-align: left; }
+  #outro .points b { color: #57d3b0; }
+  #outro .qr { margin-top: 64px; padding: 22px; background: #fff; border-radius: 30px; }
+  #outro .qr img { display: block; width: 300px; height: 300px; }
+  #outro .url { margin-top: 30px; font-size: 36px; color: #57d3b0; font-weight: 700; }
+  .credit { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 24px; color: #7d8ea6; }
+</style>
+</head>
+<body>
+  <section class="scene center" id="title">
+    <div class="logo">Easy<span>Image</span>Processing</div>
+    <div class="tag">スマホのカメラで、<br>画像処理を切り替えて試す。</div>
+    <div class="sub">36 種類 · インストール不要 · ブラウザで動く</div>
+  </section>
+
+  <section class="scene" id="demo">
+    <div class="brand">Easy<span>Image</span>Processing</div>
+    <div id="phone"><div id="screen"><iframe id="app" allow="camera" src="../image/?promo"></iframe></div></div>
+    <div id="caption"><div class="name" id="cap-name"></div><div class="desc" id="cap-desc"></div></div>
+  </section>
+
+  <section class="scene center" id="outro">
+    <div class="logo">Easy<span>Image</span>Processing</div>
+    <div class="points">
+      <div><b>36</b> 種類の画像処理をワンタップで切り替え</div>
+      <div>カメラ映像を<b>リアルタイム</b>処理・動きも見える</div>
+      <div>映像は端末の外に出ない（<b>Rust + WebAssembly</b>）</div>
+    </div>
+    <div class="qr"><img src="qr.png" alt=""></div>
+    <div class="url">rsasaki0109.github.io/SpatialRust/image/?live</div>
+  </section>
+
+  <div class="credit" id="credit">カメラ映像: TUM RGB-D freiburg1_xyz (Sturm et al., IROS 2012) · CC BY 4.0</div>
+  <div id="tap"></div>
+<script>
+  const SCALE = 1.7;
+  window.stage = {
+    show(id) { for (const s of document.querySelectorAll('.scene')) s.classList.toggle('on', s.id === id); },
+    caption(name, desc) {
+      const c = document.getElementById('caption');
+      c.classList.toggle('on', Boolean(name));
+      if (!name) return;
+      const n = document.getElementById('cap-name');
+      n.textContent = name; document.getElementById('cap-desc').textContent = desc;
+      n.classList.add('pop'); setTimeout(() => n.classList.remove('pop'), 350);
+    },
+    // Map a rect inside the iframe document (client coords) to stage coords.
+    toStage(x, y) {
+      const r = document.getElementById('app').getBoundingClientRect();
+      return { x: r.left + x * SCALE, y: r.top + y * SCALE };
+    },
+    tap(x, y) {
+      const t = document.getElementById('tap');
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+      t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
+    },
+  };
+</script>
+</body>
+</html>
